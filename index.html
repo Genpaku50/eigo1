@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Phonics Hacker - Decode Master</title>
+<style>
+    /* 共通設定＆サイバーパンク風デザイン */
+    :root {
+        --neon-green: #39ff14;
+        --neon-red: #ff073a;
+        --neon-blue: #0ff;
+        --bg-color: #050505;
+        --panel-bg: #111;
+        --font-main: 'Courier New', Courier, monospace;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+    }
+
+    body {
+        background-color: var(--bg-color);
+        color: var(--neon-green);
+        font-family: var(--font-main);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        overflow: hidden;
+        transition: background-color 0.1s;
+    }
+
+    /* 警告時の赤色フラッシュ */
+    body.flash-red {
+        background-color: #400000;
+    }
+
+    .screen {
+        display: none;
+        width: 100%;
+        max-width: 500px;
+        padding: 20px;
+        height: 100vh;
+        flex-direction: column;
+    }
+
+    .screen.active {
+        display: flex;
+    }
+
+    h1, h2 {
+        text-align: center;
+        text-shadow: 0 0 10px var(--neon-green);
+        margin-bottom: 20px;
+    }
+
+    .description {
+        font-size: 0.9rem;
+        margin-bottom: 20px;
+        line-height: 1.5;
+        color: #aaa;
+        border-left: 3px solid var(--neon-red);
+        padding-left: 10px;
+    }
+
+    .warning {
+        color: var(--neon-red);
+        text-shadow: 0 0 5px var(--neon-red);
+        font-weight: bold;
+    }
+
+    /* フォーム要素 */
+    .settings-group {
+        background: var(--panel-bg);
+        border: 1px solid #333;
+        padding: 15px;
+        margin-bottom: 15px;
+        border-radius: 5px;
+    }
+
+    .settings-group h3 {
+        margin-bottom: 10px;
+        font-size: 1rem;
+        color: var(--neon-blue);
+    }
+
+    label {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+
+    input[type="checkbox"], input[type="radio"] {
+        transform: scale(1.5);
+        margin-right: 10px;
+        accent-color: var(--neon-green);
+    }
+
+    /* ボタン共通 */
+    button {
+        background: transparent;
+        color: var(--neon-green);
+        border: 2px solid var(--neon-green);
+        padding: 15px;
+        font-size: 1.2rem;
+        font-family: inherit;
+        font-weight: bold;
+        border-radius: 5px;
+        cursor: pointer;
+        text-transform: uppercase;
+        box-shadow: 0 0 10px rgba(57, 255, 20, 0.2);
+        transition: all 0.2s;
+        touch-action: manipulation;
+    }
+
+    button:active {
+        background: var(--neon-green);
+        color: #000;
+        box-shadow: 0 0 20px var(--neon-green);
+    }
+
+    .btn-primary {
+        width: 100%;
+        margin-top: 20px;
+        background: rgba(57, 255, 20, 0.1);
+    }
+
+    /* ゲーム画面 */
+    .game-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+        padding: 10px;
+        border-bottom: 2px solid var(--neon-blue);
+    }
+
+    .timer {
+        font-size: 2rem;
+        color: var(--neon-blue);
+        text-shadow: 0 0 10px var(--neon-blue);
+    }
+
+    .timer.danger {
+        color: var(--neon-red);
+        text-shadow: 0 0 10px var(--neon-red);
+    }
+
+    .score-display {
+        font-size: 1.5rem;
+    }
+
+    .question-container {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 150px;
+    }
+
+    .target-text {
+        font-size: 1.2rem;
+        color: #aaa;
+        margin-bottom: 10px;
+    }
+
+    .question {
+        font-size: 5rem;
+        font-weight: bold;
+        text-shadow: 0 0 20px var(--neon-green);
+        margin-bottom: 40px;
+        transition: all 0.1s;
+    }
+
+    /* 記憶フェーズ後に文字を隠すスタイル */
+    .question.encrypted {
+        color: #444;
+        text-shadow: none;
+        letter-spacing: 5px;
+    }
+
+    .choices {
+        display: grid;
+        gap: 15px;
+        width: 100%;
+        margin-bottom: 20px;
+        min-height: 200px; /* 選択肢がない時も高さを確保 */
+    }
+
+    /* 選択肢数に応じたグリッド */
+    .choices.grid-2 { grid-template-columns: 1fr 1fr; }
+    .choices.grid-3 { grid-template-columns: 1fr; }
+    .choices.grid-4 { grid-template-columns: 1fr 1fr; }
+
+    .choice-btn {
+        font-size: 2rem;
+        padding: 20px 10px;
+        text-transform: uppercase; /* CSSでも大文字指定 */
+    }
+
+    /* リザルト画面 */
+    .result-score {
+        text-align: center;
+        font-size: 3rem;
+        margin: 20px 0;
+        color: var(--neon-blue);
+        text-shadow: 0 0 15px var(--neon-blue);
+    }
+
+    .result-rank {
+        text-align: center;
+        font-size: 4rem;
+        font-weight: bold;
+        margin-bottom: 20px;
+        text-shadow: 0 0 20px #fff;
+    }
+
+    .result-list {
+        background: var(--panel-bg);
+        border: 1px solid #333;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+        list-style: none;
+    }
+
+    .result-list li {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-size: 1.1rem;
+        border-bottom: 1px dashed #333;
+        padding-bottom: 5px;
+    }
+
+    .result-list li:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+    }
+
+    .link-back {
+        display: block;
+        text-align: center;
+        margin-top: 20px;
+        color: #aaa;
+        text-decoration: underline;
+        cursor: pointer;
+        padding: 10px;
+    }
+
+    /* アニメーション */
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-5px) rotate(-1deg); }
+        50% { transform: translateX(5px) rotate(1deg); }
+        75% { transform: translateX(-5px) rotate(-1deg); }
+    }
+    .shake-anim {
+        animation: shake 0.3s infinite;
+    }
+</style>
+</head>
+<body>
+
+<div id="start-screen" class="screen active">
+    <h1>[ Decode Master ]</h1>
+    <div class="description">
+        ミッション：表示されたターゲット文字（小文字）を記憶し、対応する大文字キーでハッキングせよ。<br>
+        ターゲットは<span style="color: var(--neon-green); font-weight: bold;">0.5秒で暗号化（消滅）</span>する。<br>
+        制限時間は30秒。<br>
+        <span class="warning">※警告：誤答すると残り時間が1秒減少する。</span>
+    </div>
+
+    <div class="settings-group">
+        <h3>[ 出題範囲 (複数選択可) ]</h3>
+        <label><input type="checkbox" name="scope" value="1" checked> Lvl.1: b/d の識別</label>
+        <label><input type="checkbox" name="scope" value="2"> Lvl.2: p/q の識別</label>
+        <label><input type="checkbox" name="scope" value="3"> Lvl.3: 類似単語 (bad/dad等)</label>
+    </div>
+
+    <div class="settings-group">
+        <h3>[ 選択肢の数 ]</h3>
+        <label><input type="radio" name="choices" value="2" checked> 2択 (基礎倍率 x1.0)</label>
+        <label><input type="radio" name="choices" value="3"> 3択 (基礎倍率 x1.5)</label>
+        <label><input type="radio" name="choices" value="4"> 4択 (基礎倍率 x2.0)</label>
+    </div>
+
+    <button class="btn-primary" onclick="startGame()">System.Start()</button>
+</div>
+
+<div id="game-screen" class="screen">
+    <div class="game-header">
+        <div id="timer" class="timer">30.0</div>
+        <div class="score-display">Hacked: <span id="current-score">0</span></div>
+    </div>
+    <div class="question-container">
+        <div class="target-text">TARGET MEMORY</div>
+        <div id="question" class="question">b</div>
+    </div>
+    <div id="choices-container" class="choices grid-2">
+        </div>
+</div>
+
+<div id="result-screen" class="screen">
+    <h2>[ Mission Result ]</h2>
+    <div id="result-score" class="result-score">0</div>
+    <div id="result-rank" class="result-rank">C</div>
+
+    <ul class="result-list">
+        <li><span>Date:</span> <span id="res-date"></span></li>
+        <li><span>Correct:</span> <span id="res-correct">0</span></li>
+        <li><span>Miss (Penalty):</span> <span id="res-miss">0</span></li>
+        <li><span>Scope Levels:</span> <span id="res-scope"></span></li>
+        <li><span>Choices:</span> <span id="res-choice"></span></li>
+        <li><span>Consecutive Plays:</span> <span id="res-plays">1</span></li>
+    </ul>
+
+    <button class="btn-primary" onclick="retryGame()">Reboot (Retry)</button>
+    <a class="link-back" onclick="location.reload()">Return to Settings</a>
+</div>
+
+<script>
+    // --- システム変数 ---
+    let timeLeft = 30;
+    let timerInterval = null;
+    let questionTimeout = null; 
+    let correctCount = 0;
+    let missCount = 0;
+    let consecutivePlays = 0;
+    
+    // 設定パラメータ
+    let activeScopes = [];
+    let choiceCount = 2;
+    let currentTarget = "";
+    
+    // データベース
+    const db = {
+        "1": { target: ['b', 'd'], distractors: ['b', 'd', 'p', 'q'] },
+        "2": { target: ['p', 'q'], distractors: ['p', 'q', 'b', 'd'] },
+        "3": { 
+            target: ['bad', 'dad', 'bed', 'ded', 'big', 'dig'], 
+            distractors: ['bad', 'dad', 'bed', 'ded', 'big', 'dig', 'bab', 'dab'] 
+        }
+    };
+
+    // --- DOM要素 ---
+    const screens = {
+        start: document.getElementById('start-screen'),
+        game: document.getElementById('game-screen'),
+        result: document.getElementById('result-screen')
+    };
+    const timerEl = document.getElementById('timer');
+    const currentScoreEl = document.getElementById('current-score');
+    const questionEl = document.getElementById('question');
+    const choicesContainer = document.getElementById('choices-container');
+
+    // --- 関数群 ---
+    
+    function switchScreen(screenName) {
+        Object.values(screens).forEach(s => s.classList.remove('active'));
+        screens[screenName].classList.add('active');
+    }
+
+    function startGame() {
+        const scopeCheckboxes = document.querySelectorAll('input[name="scope"]:checked');
+        if (scopeCheckboxes.length === 0) {
+            alert("エラー：出題範囲を最低1つ選択してください。");
+            return;
+        }
+        activeScopes = Array.from(scopeCheckboxes).map(cb => cb.value);
+        choiceCount = parseInt(document.querySelector('input[name="choices"]:checked').value);
+        
+        consecutivePlays++;
+        resetGameParams();
+        switchScreen('game');
+        
+        choicesContainer.className = `choices grid-${choiceCount}`;
+        
+        generateQuestion();
+        startTimer();
+    }
+
+    function resetGameParams() {
+        timeLeft = 30;
+        correctCount = 0;
+        missCount = 0;
+        timerEl.innerText = timeLeft.toFixed(1);
+        timerEl.classList.remove('danger');
+        screens.game.classList.remove('shake-anim');
+        currentScoreEl.innerText = correctCount;
+        clearTimeout(questionTimeout); 
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1; 
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                endGame();
+            }
+            updateTimerDisplay();
+        }, 100);
+    }
+
+    function updateTimerDisplay() {
+        timerEl.innerText = timeLeft.toFixed(1);
+        
+        if (timeLeft <= 5.0 && timeLeft > 0) {
+            timerEl.classList.add('danger');
+            screens.game.classList.add('shake-anim');
+        } else {
+            timerEl.classList.remove('danger');
+            screens.game.classList.remove('shake-anim');
+        }
+    }
+
+    function generateQuestion() {
+        clearTimeout(questionTimeout); 
+
+        const scope = activeScopes[Math.floor(Math.random() * activeScopes.length)];
+        const data = db[scope];
+        
+        currentTarget = data.target[Math.floor(Math.random() * data.target.length)];
+        
+        // --- 1. 記憶フェーズ（ターゲットを表示し、選択肢を隠す） ---
+        questionEl.innerText = currentTarget;
+        questionEl.classList.remove('encrypted');
+        choicesContainer.innerHTML = ""; 
+        
+        let options = [currentTarget];
+        let availableDistractors = data.distractors.filter(d => d !== currentTarget);
+        availableDistractors.sort(() => Math.random() - 0.5);
+        
+        while (options.length < choiceCount) {
+            if (availableDistractors.length > 0) {
+                options.push(availableDistractors.pop());
+            } else {
+                const randomChar = String.fromCharCode(97 + Math.floor(Math.random() * 26));
+                if (!options.includes(randomChar)) options.push(randomChar);
+            }
+        }
+        options.sort(() => Math.random() - 0.5);
+        
+        // --- 2. 回答フェーズ（0.5秒後にターゲットを隠し、選択肢を表示） ---
+        questionTimeout = setTimeout(() => {
+            if (timeLeft <= 0) return; 
+
+            questionEl.innerText = "***";
+            questionEl.classList.add('encrypted');
+            
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                // ★ ここでテキストを大文字に変換 ★
+                btn.innerText = opt.toUpperCase(); 
+                
+                // 正誤判定用の opt は小文字のままなので、問題なく一致判定できます
+                btn.addEventListener('pointerdown', () => handleAnswer(opt === currentTarget));
+                choicesContainer.appendChild(btn);
+            });
+        }, 500); 
+    }
+
+    function handleAnswer(isCorrect) {
+        if (timeLeft <= 0) return;
+
+        if (isCorrect) {
+            correctCount++;
+            currentScoreEl.innerText = correctCount;
+            generateQuestion();
+        } else {
+            missCount++;
+            timeLeft = Math.max(0, timeLeft - 1);
+            updateTimerDisplay();
+            
+            document.body.classList.add('flash-red');
+            setTimeout(() => {
+                document.body.classList.remove('flash-red');
+            }, 150);
+        }
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        clearTimeout(questionTimeout); 
+        timerEl.innerText = "0.0";
+        screens.game.classList.remove('shake-anim');
+        choicesContainer.innerHTML = ""; 
+        calculateAndShowResult();
+    }
+
+    function calculateAndShowResult() {
+        switchScreen('result');
+        
+        const basePoint = 10;
+        const choiceMultiplier = choiceCount === 2 ? 1.0 : (choiceCount === 3 ? 1.5 : 2.0);
+        
+        let diffMultiplier = 0;
+        if(activeScopes.includes("1")) diffMultiplier += 1.0;
+        if(activeScopes.includes("2")) diffMultiplier += 1.2;
+        if(activeScopes.includes("3")) diffMultiplier += 1.5;
+        
+        const finalScore = Math.floor(correctCount * basePoint * choiceMultiplier * diffMultiplier);
+        
+        let rank = "D";
+        let rankColor = "#aaa";
+        if (finalScore >= 1200 && choiceCount === 4 && activeScopes.length === 3) { rank = "SSS"; rankColor = "#ffd700"; }
+        else if (finalScore >= 800) { rank = "SS"; rankColor = "#ffcc00"; }
+        else if (finalScore >= 500) { rank = "S"; rankColor = "#ffaa00"; }
+        else if (finalScore >= 300) { rank = "A"; rankColor = "#ff073a"; }
+        else if (finalScore >= 150) { rank = "B"; rankColor = "#39ff14"; }
+        else if (finalScore >= 50) { rank = "C"; rankColor = "#0ff"; }
+
+        const resultRankEl = document.getElementById('result-rank');
+        resultRankEl.innerText = `Rank: ${rank}`;
+        resultRankEl.style.color = (rank==="SSS"||rank==="SS"||rank==="S"||rank==="A") ? rankColor : "";
+
+        const now = new Date();
+        const dateStr = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        
+        document.getElementById('res-date').innerText = dateStr;
+        document.getElementById('res-correct').innerText = correctCount;
+        document.getElementById('res-miss').innerText = missCount;
+        document.getElementById('res-scope').innerText = `Lvl: ${activeScopes.join(', ')}`;
+        document.getElementById('res-choice').innerText = `${choiceCount} Choices`;
+        document.getElementById('res-plays').innerText = consecutivePlays;
+
+        animateValue(document.getElementById("result-score"), 0, finalScore, 1000);
+    }
+
+    function animateValue(obj, start, end, duration) {
+        let startTimestamp = null;
+        const step = (timestamp) => {
+            if (!startTimestamp) startTimestamp = timestamp;
+            const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+            obj.innerHTML = Math.floor(progress * (end - start) + start);
+            if (progress < 1) {
+                window.requestAnimationFrame(step);
+            }
+        };
+        window.requestAnimationFrame(step);
+    }
+
+    function retryGame() {
+        consecutivePlays++;
+        resetGameParams();
+        switchScreen('game');
+        
+        choicesContainer.className = `choices grid-${choiceCount}`;
+        
+        generateQuestion();
+        startTimer();
+    }
+</script>
+</body>
+</html>
